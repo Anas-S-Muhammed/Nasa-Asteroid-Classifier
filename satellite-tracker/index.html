@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Satellite Tracker - Globe.GL</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #000;
+            color: white;
+            overflow: hidden;
+        }
+        
+        #globeContainer {
+            width: 100%;
+            height: 100vh;
+        }
+        
+        #controls {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 20px;
+            border-radius: 10px;
+            z-index: 100;
+            min-width: 280px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        #controls h2 {
+            margin-bottom: 15px;
+            font-size: 18px;
+            border-bottom: 2px solid #00d4ff;
+            padding-bottom: 10px;
+        }
+        
+        .control-group {
+            margin: 12px 0;
+        }
+        
+        button {
+            width: 100%;
+            padding: 10px;
+            margin: 6px 0;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        #stats {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 15px;
+            border-radius: 10px;
+            z-index: 100;
+            font-size: 13px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            min-width: 200px;
+        }
+        
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 6px 0;
+            padding: 4px 0;
+        }
+        
+        .stat-label {
+            color: #aaa;
+        }
+        
+        .stat-value {
+            color: #00d4ff;
+            font-weight: bold;
+        }
+        
+        #loading {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            padding: 40px;
+            border-radius: 10px;
+            text-align: center;
+            z-index: 1000;
+            border: 1px solid rgba(0, 212, 255, 0.5);
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(0, 212, 255, 0.3);
+            border-top-color: #00d4ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .legend {
+            margin-top: 15px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            font-size: 12px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 6px 0;
+        }
+        
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div id="globeContainer"></div>
+    
+    <div id="loading">
+        <h2>🛰️ Loading Satellites</h2>
+        <div class="spinner"></div>
+        <p id="loadingMsg">Fetching TLE data...</p>
+    </div>
+    
+    <div id="controls">
+        <h2>🛰️ Satellite Tracker</h2>
+        
+        <div class="control-group">
+            <button id="playPause">⏸️ Pause</button>
+            <button id="resetView">🌍 Reset View</button>
+        </div>
+        
+        <div class="control-group">
+            <button id="speedUp">⏩ Speed Up</button>
+            <button id="slowDown">⏪ Slow Down</button>
+        </div>
+        
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-dot" style="background: #00d4ff;"></div>
+                <span>LEO</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-dot" style="background: #ffff00;"></div>
+                <span>MEO</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-dot" style="background: #ff8800;"></div>
+                <span>GEO</span>
+            </div>
+        </div>
+    </div>
+    
+    <div id="stats">
+        <div class="stat-item">
+            <span class="stat-label">Satellites:</span>
+            <span class="stat-value" id="totalSats">0</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">LEO:</span>
+            <span class="stat-value" id="leoCount">0</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">MEO:</span>
+            <span class="stat-value" id="meoCount">0</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">GEO:</span>
+            <span class="stat-value" id="geoCount">0</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">Speed:</span>
+            <span class="stat-value" id="speedDisplay">1x</span>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/three@r128/build/three.min.js"></script>
+    <script src="https://unpkg.com/globe.gl"></script>
+    <script src="https://cdn.jsdelivr.net/npm/satellite.js@4.1.4/dist/satellite.min.js"></script>
+
+    <script>
+        console.log("Starting satellite tracker with Globe.GL...");
+
+        // Sample TLE data - fallback if fetch fails
+        const SAMPLE_TLE = `ISS (ZARYA)
+1 25544U 98067A   24001.00000000  .00012419  00000-0  22113-3 0  9990
+2 25544  51.6424 247.4627 0006703 130.5360 325.0288 15.50384514428152
+HUBBLE SPACE TELESCOPE
+1 20580U 90037B   24001.00000000  .00001370  00000-0  66978-4 0  9998
+2 20580  28.4699 283.8319 0002506  90.5691 269.5707 15.09710485536405
+NOAA 18
+1 28654U 05018A   24001.00000000  .00000061  00000-0  47976-4 0  9991
+2 28654  99.0090 339.3145 0014743  90.5286 269.6345 14.12515463893465
+NOAA 19
+1 33591U 09005A   24001.00000000 -.00000002  00000-0  24139-4 0  9997
+2 33591  99.1965 334.9047 0014969  90.6913 269.4701 14.12458025634502
+GOES 16
+1 41866U 17052A   24001.00000000  .00000299  00000-0  10087-3 0  9994
+2 41866   0.0178 268.2314 0001360  17.2963 157.8559  1.00268236 19658`;
+
+        const MAX_SATELLITES = 300;
+        
+        // Orbit classification
+        const LEO_MAX = 2000;
+        const MEO_MAX = 35786 - 3000;
+        const GEO_ALT = 35786;
+        const GEO_TOLERANCE = 3000;
+
+        // State
+        let satellites = [];
+        let speedMultiplier = 1;
+        let isPlaying = true;
+        let lastUpdateTime = Date.now();
+        let stats = { leo: 0, meo: 0, geo: 0 };
+
+        // Create Globe
+        const globe = Globe()
+            .globeImageUrl('//unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
+            .backgroundImageUrl('//unpkg.com/three-globe/example/img/night-sky.png')
+            (document.getElementById('globeContainer'));
+
+        globe.camera().position.z = 300;
+        console.log("Globe created");
+
+        // Classify orbit by altitude
+        function classifyOrbit(altitude) {
+            if (altitude < LEO_MAX) {
+                return { type: 'LEO', color: 0x00d4ff };
+            } else if (altitude < MEO_MAX) {
+                return { type: 'MEO', color: 0xffff00 };
+            } else if (Math.abs(altitude - GEO_ALT) < GEO_TOLERANCE) {
+                return { type: 'GEO', color: 0xff8800 };
+            } else {
+                return { type: 'HEO', color: 0xff0000 };
+            }
+        }
+
+        // Parse TLE string
+        function parseTLE(text) {
+            const lines = text.split('\n').filter(l => l.trim());
+            const sats = [];
+            
+            for (let i = 0; i + 2 < lines.length && sats.length < MAX_SATELLITES; i += 3) {
+                const name = lines[i].trim();
+                const line1 = lines[i + 1].trim();
+                const line2 = lines[i + 2].trim();
+                
+                if (line1.startsWith('1 ') && line2.startsWith('2 ')) {
+                    try {
+                        const satrec = satellite.twoline2satrec(line1, line2);
+                        if (satrec.error === 0) {
+                            sats.push({ 
+                                name, 
+                                line1, 
+                                line2, 
+                                satrec
+                            });
+                        }
+                    } catch (e) {
+                        console.error(`Parse error for ${name}:`, e.message);
+                    }
+                }
+            }
+            
+            return sats;
+        }
+
+        // Load TLE data with fallback
+        async function loadSatellites() {
+            try {
+                document.getElementById('loadingMsg').textContent = 'Fetching TLE data...';
+                
+                const response = await fetch('https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=tle');
+                if (response.ok) {
+                    const text = await response.text();
+                    satellites = parseTLE(text);
+                    if (satellites.length > 0) {
+                        console.log(`Loaded ${satellites.length} satellites from celestrak`);
+                        startAnimation();
+                        return;
+                    }
+                }
+                
+                // Fallback to sample
+                throw new Error('No satellites loaded');
+                
+            } catch (error) {
+                console.warn('Live TLE failed, using sample data:', error.message);
+                document.getElementById('loadingMsg').textContent = 'Using sample data (offline mode)';
+                satellites = parseTLE(SAMPLE_TLE);
+                setTimeout(startAnimation, 1500);
+            }
+        }
+
+        // Update satellite positions
+        function updatePositions() {
+            const now = new Date();
+            const points = [];
+            
+            stats = { leo: 0, meo: 0, geo: 0 };
+            
+            satellites.forEach((sat) => {
+                try {
+                    const pv = satellite.propagate(sat.satrec, now);
+                    
+                    if (pv.position && !pv.position.error) {
+                        const gmst = satellite.gstime(now);
+                        const ecef = satellite.eciToEcf(pv.position, gmst);
+                        const gd = satellite.ecefToGeodetic(ecef);
+                        
+                        const lat = (gd.latitude * 180) / Math.PI;
+                        const lng = (gd.longitude * 180) / Math.PI;
+                        const alt = gd.height;
+                        
+                        const orbit = classifyOrbit(alt);
+                        stats[orbit.type.toLowerCase()]++;
+                        
+                        points.push({
+                            lat: lat,
+                            lng: lng,
+                            size: 0.3,
+                            color: orbit.color
+                        });
+                    }
+                } catch (e) {
+                    // Skip
+                }
+            });
+            
+            // Update globe
+            globe.pointsData(points)
+                .pointColor(d => '#' + d.color.toString(16).padStart(6, '0'))
+                .pointSize(d => d.size)
+                .pointResolution(4);
+            
+            // Update stats
+            document.getElementById('totalSats').textContent = satellites.length;
+            document.getElementById('leoCount').textContent = stats.leo;
+            document.getElementById('meoCount').textContent = stats.meo;
+            document.getElementById('geoCount').textContent = stats.geo;
+        }
+
+        // Animation loop
+        function animate() {
+            const now = Date.now();
+            const delta = now - lastUpdateTime;
+            
+            if (isPlaying && delta > (500 / speedMultiplier)) {
+                updatePositions();
+                lastUpdateTime = now;
+            }
+            
+            requestAnimationFrame(animate);
+        }
+
+        function startAnimation() {
+            document.getElementById('loading').style.display = 'none';
+            updatePositions();
+            animate();
+        }
+
+        // Controls
+        document.getElementById('playPause').addEventListener('click', () => {
+            isPlaying = !isPlaying;
+            document.getElementById('playPause').textContent = isPlaying ? '⏸️ Pause' : '▶️ Play';
+        });
+
+        document.getElementById('resetView').addEventListener('click', () => {
+            globe.camera().position.z = 300;
+        });
+
+        document.getElementById('speedUp').addEventListener('click', () => {
+            speedMultiplier *= 2;
+            if (speedMultiplier > 64) speedMultiplier = 64;
+            document.getElementById('speedDisplay').textContent = speedMultiplier + 'x';
+        });
+
+        document.getElementById('slowDown').addEventListener('click', () => {
+            speedMultiplier /= 2;
+            if (speedMultiplier < 0.25) speedMultiplier = 0.25;
+            document.getElementById('speedDisplay').textContent = speedMultiplier + 'x';
+        });
+
+        // Start loading
+        loadSatellites();
+    </script>
+</body>
+</html>
