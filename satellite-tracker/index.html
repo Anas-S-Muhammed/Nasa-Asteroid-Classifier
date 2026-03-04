@@ -1,1012 +1,423 @@
 ﻿<!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Satellite Tracker</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --bg-0: #030711;
-            --bg-1: #081422;
-            --bg-2: #0e2235;
-            --panel-bg: rgba(8, 20, 34, 0.74);
-            --panel-border: rgba(120, 173, 210, 0.22);
-            --text: #ecf4ff;
-            --text-dim: #95a8bc;
-            --accent: #23c8f6;
-            --accent-soft: rgba(35, 200, 246, 0.22);
-            --warn: #f5b767;
-            --danger: #ff736a;
-            --radius: 12px;
-            --panel-shadow: 0 14px 50px rgba(0, 0, 0, 0.48);
-        }
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Precomputed Satellite Tracker</title>
 
-        *,
-        *::before,
-        *::after {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet" />
 
-        body {
-            font-family: 'Manrope', 'Segoe UI', sans-serif;
-            background:
-                radial-gradient(circle at 18% 14%, rgba(35, 200, 246, 0.18), transparent 36%),
-                radial-gradient(circle at 80% 86%, rgba(245, 183, 103, 0.13), transparent 30%),
-                linear-gradient(170deg, var(--bg-0), var(--bg-1) 55%, var(--bg-2));
-            color: var(--text);
-            overflow: hidden;
-            letter-spacing: 0.01em;
-        }
-
-        body::before {
-            content: '';
-            position: fixed;
-            inset: 0;
-            pointer-events: none;
-            background-image: linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-            background-size: 100% 4px;
-            opacity: 0.18;
-            z-index: 1;
-        }
-
-        #globeContainer {
-            width: 100%;
-            height: 100vh;
-            position: relative;
-            z-index: 0;
-        }
-
-        .hud {
-            position: absolute;
-            z-index: 120;
-            background: var(--panel-bg);
-            border: 1px solid var(--panel-border);
-            border-radius: var(--radius);
-            box-shadow: var(--panel-shadow);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            opacity: 0;
-            transform: translateY(12px);
-            transition: opacity 420ms ease, transform 420ms ease, border-color 250ms ease;
-        }
-
-        .hud.show {
-            opacity: 1;
-            transform: translateY(0);
-        }
-
-        #controls {
-            top: 20px;
-            left: 20px;
-            padding: 20px;
-            width: min(332px, calc(100vw - 30px));
-        }
-
-        .panel-head {
-            margin-bottom: 16px;
-            padding-bottom: 12px;
-            border-bottom: 1px solid rgba(149, 168, 188, 0.22);
-        }
-
-        .eyebrow {
-            display: inline-block;
-            font-size: 10px;
-            letter-spacing: 0.18em;
-            color: var(--text-dim);
-            margin-bottom: 6px;
-            text-transform: uppercase;
-        }
-
-        #controls h2 {
-            font-family: 'Orbitron', 'Manrope', sans-serif;
-            font-weight: 700;
-            font-size: 18px;
-            letter-spacing: 0.07em;
-        }
-
-        .subtitle {
-            color: var(--text-dim);
-            font-size: 11px;
-            margin-top: 3px;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
-        }
-
-        .control-group {
-            margin: 14px 0;
-            padding-bottom: 12px;
-            border-bottom: 1px solid rgba(149, 168, 188, 0.16);
-        }
-
-        .control-group:last-child {
-            border-bottom: none;
-            padding-bottom: 0;
-        }
-
-        .control-group label {
-            display: block;
-            font-size: 11px;
-            color: var(--text-dim);
-            margin-bottom: 10px;
-            text-transform: uppercase;
-            letter-spacing: 0.12em;
-        }
-
-        .btn-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-        }
-
-        button {
-            width: 100%;
-            padding: 10px 11px;
-            margin: 4px 0;
-            background: linear-gradient(165deg, rgba(35, 200, 246, 0.2), rgba(35, 200, 246, 0.08));
-            color: var(--text);
-            border: 1px solid rgba(35, 200, 246, 0.34);
-            border-radius: 9px;
-            cursor: pointer;
-            font-weight: 600;
-            transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
-            font-size: 13px;
-            font-family: inherit;
-            text-align: left;
-        }
-
-        button:hover {
-            transform: translateY(-1px);
-            border-color: rgba(35, 200, 246, 0.65);
-            box-shadow: 0 4px 20px rgba(35, 200, 246, 0.2);
-        }
-
-        button:active {
-            transform: translateY(0);
-        }
-
-        button:focus-visible {
-            outline: 2px solid var(--accent);
-            outline-offset: 2px;
-        }
-
-        .toggle-btn {
-            background: rgba(149, 168, 188, 0.08);
-            border: 1px solid rgba(149, 168, 188, 0.2);
-            padding: 8px;
-            margin: 3px 0;
-            font-size: 12px;
-            color: #d6e4f2;
-        }
-
-        .toggle-btn.active {
-            background: linear-gradient(165deg, rgba(35, 200, 246, 0.28), rgba(35, 200, 246, 0.11));
-            border: 1px solid rgba(35, 200, 246, 0.7);
-            color: #f0faff;
-        }
-
-        #stats {
-            bottom: 20px;
-            right: 20px;
-            padding: 15px;
-            font-size: 12px;
-            min-width: 240px;
-        }
-
-        .stat-item {
-            display: flex;
-            justify-content: space-between;
-            margin: 7px 0;
-            padding: 4px 0;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .stat-label {
-            color: var(--text-dim);
-        }
-
-        .stat-value {
-            color: var(--accent);
-            font-weight: 700;
-            letter-spacing: 0.05em;
-        }
-
-        #loading {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            background: rgba(5, 12, 21, 0.9);
-            padding: 34px 36px;
-            border-radius: 14px;
-            text-align: center;
-            z-index: 1000;
-            border: 1px solid rgba(35, 200, 246, 0.36);
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
-            min-width: 280px;
-        }
-
-        #loading h2 {
-            font-family: 'Orbitron', 'Manrope', sans-serif;
-            letter-spacing: 0.08em;
-            font-size: 17px;
-            margin-bottom: 8px;
-        }
-
-        .spinner {
-            width: 40px;
-            height: 40px;
-            border: 3px solid rgba(35, 200, 246, 0.3);
-            border-top-color: var(--accent);
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-            margin: 18px auto 14px;
-        }
-
-        @keyframes spin {
-            to {
-                transform: rotate(360deg);
-            }
-        }
-
-        .legend {
-            margin-top: 15px;
-            padding-top: 10px;
-            border-top: 1px solid rgba(149, 168, 188, 0.16);
-            font-size: 11px;
-        }
-
-        .legend-item {
-            display: flex;
-            align-items: center;
-            margin: 6px 0;
-        }
-
-        .legend-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            margin-right: 8px;
-            box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.06);
-        }
-
-        #creditTag {
-            position: absolute;
-            right: 20px;
-            top: 20px;
-            z-index: 120;
-            font-size: 10px;
-            letter-spacing: 0.11em;
-            text-transform: uppercase;
-            color: var(--text-dim);
-            padding: 8px 10px;
-            background: rgba(7, 16, 28, 0.62);
-            border: 1px solid rgba(149, 168, 188, 0.2);
-            border-radius: 999px;
-            backdrop-filter: blur(6px);
-            opacity: 0;
-            transform: translateY(-8px);
-            transition: opacity 420ms ease 120ms, transform 420ms ease 120ms;
-        }
-
-        #creditTag.show {
-            opacity: 1;
-            transform: translateY(0);
-        }
-
-        @media (max-width: 900px) {
-            #controls {
-                top: auto;
-                bottom: 20px;
-                left: 50%;
-                transform: translateX(-50%);
-                width: calc(100vw - 22px);
-                max-height: 44vh;
-                overflow-y: auto;
-            }
-
-            #stats {
-                top: 20px;
-                right: 10px;
-                bottom: auto;
-                min-width: 190px;
-                padding: 12px;
-            }
-
-            #creditTag {
-                right: 10px;
-                top: 10px;
-                font-size: 9px;
-                letter-spacing: 0.09em;
-            }
-        }
-
-        @media (max-width: 600px) {
-            .btn-row {
-                grid-template-columns: 1fr;
-            }
-
-            #loading {
-                width: calc(100vw - 24px);
-                min-width: auto;
-            }
-        }
-    </style>
+  <style>
+    body { margin: 0; overflow: hidden; font-family: 'Manrope', system-ui, sans-serif; background: #050a12; color: #eaf3ff; }
+    #globeContainer { width: 100vw; height: 100vh; }
+    #hud {
+      position: fixed; left: 16px; top: 16px; z-index: 10;
+      background: rgba(7, 16, 28, 0.78);
+      border: 1px solid rgba(120,173,210,0.25);
+      border-radius: 12px;
+      padding: 14px 14px;
+      min-width: 320px;
+      backdrop-filter: blur(10px);
+    }
+    #hud h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px;
+      margin: 0 0 8px 0;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    #status { font-size: 12px; color: rgba(234,243,255,0.85); margin-bottom: 10px; }
+    .row { display: flex; gap: 8px; }
+    button {
+      flex: 1;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(35,200,246,0.35);
+      background: rgba(35,200,246,0.14);
+      color: #eaf3ff;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    button:hover { background: rgba(35,200,246,0.22); }
+    .tiny { font-size: 11px; opacity: 0.88; margin-top: 10px; line-height: 1.4; }
+    .kv { display:flex; justify-content: space-between; font-size: 12px; margin-top: 6px; }
+    .kv span:last-child { color: #23c8f6; font-weight: 900; }
+    .sliderWrap { margin-top: 10px; }
+    .sliderWrap label { display:block; font-size: 11px; opacity: 0.9; margin-bottom: 6px; }
+    input[type="range"] { width: 100%; }
+  </style>
 </head>
+
 <body>
-    <div id="globeContainer"></div>
+  <div id="globeContainer"></div>
 
-    <div id="loading">
-        <h2>Initializing Tracker</h2>
-        <div class="spinner"></div>
-        <p id="loadingMsg">Initializing globe and satellites...</p>
+  <div id="hud">
+    <h1>Precomputed Satellite Tracker</h1>
+    <div id="status">Loading…</div>
+
+    <div class="row">
+      <button id="playPause">Pause</button>
+      <button id="resetView">Reset</button>
     </div>
 
-    <div id="controls" class="hud">
-        <div class="panel-head">
-            <span class="eyebrow">Mission Operations</span>
-            <h2>Satellite Tracker</h2>
-            <p class="subtitle">Global orbit monitor</p>
-        </div>
-
-        <div class="control-group">
-            <div class="btn-row">
-                <button id="playPause">Pause Feed</button>
-                <button id="resetView">Reset Camera</button>
-            </div>
-        </div>
-
-        <div class="control-group">
-            <div class="btn-row">
-                <button id="speedUp">Increase Speed</button>
-                <button id="slowDown">Decrease Speed</button>
-            </div>
-        </div>
-
-        <div class="control-group">
-            <label>Visual Effects</label>
-            <button class="toggle-btn active" data-effect="orbits">Orbital Paths</button>
-            <button class="toggle-btn active" data-effect="trails">Motion Trails</button>
-            <button class="toggle-btn active" data-effect="points">Satellite Markers</button>
-        </div>
-
-        <div class="control-group">
-            <label>Filters</label>
-            <button class="toggle-btn active" data-filter="leo">LEO</button>
-            <button class="toggle-btn active" data-filter="meo">MEO</button>
-            <button class="toggle-btn active" data-filter="geo">GEO</button>
-        </div>
-
-        <div class="control-group">
-            <label>Data Source</label>
-            <div class="btn-row">
-                <button id="modeToggle">Mode: Live TLE</button>
-                <button id="reloadData">Reload Source</button>
-            </div>
-            <p class="subtitle" id="dataStatus">Waiting for initialization...</p>
-        </div>
-
-        <div class="control-group">
-            <button id="regenerate">Generate New Data</button>
-        </div>
-
-        <div class="legend">
-            <strong>Orbit Types:</strong>
-            <div class="legend-item">
-                <div class="legend-dot" style="background: #23c8f6;"></div>
-                <span>LEO (400-2000 km)</span>
-            </div>
-            <div class="legend-item">
-                <div class="legend-dot" style="background: #f5d06f;"></div>
-                <span>MEO (2000-35k km)</span>
-            </div>
-            <div class="legend-item">
-                <div class="legend-dot" style="background: #ff9f57;"></div>
-                <span>GEO (35,786 km)</span>
-            </div>
-        </div>
+    <div class="row" style="margin-top:8px;">
+      <button id="speedDown">- Speed</button>
+      <button id="speedUp">+ Speed</button>
     </div>
 
-    <div id="stats" class="hud">
-        <span class="eyebrow">Telemetry</span>
-        <div class="stat-item">
-            <span class="stat-label">Total:</span>
-            <span class="stat-value" id="totalSats">0</span>
-        </div>
-        <div class="stat-item">
-            <span class="stat-label">LEO:</span>
-            <span class="stat-value" id="leoCount">0</span>
-        </div>
-        <div class="stat-item">
-            <span class="stat-label">MEO:</span>
-            <span class="stat-value" id="meoCount">0</span>
-        </div>
-        <div class="stat-item">
-            <span class="stat-label">GEO:</span>
-            <span class="stat-value" id="geoCount">0</span>
-        </div>
-        <div class="stat-item">
-            <span class="stat-label">Speed:</span>
-            <span class="stat-value" id="speedDisplay">1x</span>
-        </div>
+    <div class="sliderWrap">
+      <label for="altScale">Altitude Scale (visual)</label>
+      <input id="altScale" type="range" min="0.03" max="0.30" step="0.01" value="0.12" />
     </div>
 
-    <div id="creditTag">Visualization Session</div>
+    <div class="kv"><span>Satellites</span><span id="satCount">0</span></div>
+    <div class="kv"><span>Time</span><span id="timeLabel">—</span></div>
+    <div class="kv"><span>Speed</span><span id="speedLabel">1x</span></div>
 
-    <script src="https://unpkg.com/three@r128/build/three.min.js"></script>
-    <script src="https://unpkg.com/globe.gl"></script>
-    <script src="https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js"></script>
+    <div class="tiny">
+      Loads once from <code>public_data/</code>.<br/>
+      Floating sprite dots (no pillars).
+    </div>
+  </div>
 
-    <script>
-        console.log("Satellite tracker starting...");
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/globe.gl"></script>
 
-        const TLE_URL = 'https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=tle';
-        const LIVE_MAX_SATS = 260;
-        const HISTORY_SIZE = 20;
-        const LEO_MAX_KM = 2000;
-        const MEO_MAX_KM = 35786;
-        const GEO_CENTER_KM = 35786;
-        const GEO_TOLERANCE_KM = 2500;
+  <script>
+    // =========================
+    // SETTINGS
+    // =========================
+    const DATA_DIR = "public_data";
+    const BASE_FPS = 12;
+    const CAMERA_Z = 520;
+    const MAX_VISIBLE_SATS = 3200;
 
-        function generateSatelliteData(count = 200) {
-            const satellites = [];
+    // =========================
+    // STATE
+    // =========================
+    let meta = null;
+    let tracks = null;     // Float32Array: (sat, step, 3)
+    let satObjects = [];   // stable array
+    let satSprites = [];   // direct scene sprites (no Globe object wrappers)
+    let renderIndices = []; // subset of satellites to render for readability
+    let isPlaying = true;
+    let speed = 1;
+    let frame = 0;
+    let lastTick = performance.now();
 
-            const leoCount = Math.floor(count * 0.6);
-            for (let i = 0; i < leoCount; i++) {
-                satellites.push({
-                    id: `LEO-${i}`,
-                    name: `LEO ${i}`,
-                    lat: Math.random() * 160 - 80,
-                    lng: Math.random() * 360 - 180,
-                    altitude: 400 + Math.random() * 1600,
-                    type: 'LEO',
-                    velocity: 7.5 + Math.random() * 0.5,
-                    history: []
-                });
-            }
+    const statusEl = document.getElementById("status");
+    const satCountEl = document.getElementById("satCount");
+    const timeLabelEl = document.getElementById("timeLabel");
+    const speedLabelEl = document.getElementById("speedLabel");
 
-            const meoCount = Math.floor(count * 0.25);
-            for (let i = 0; i < meoCount; i++) {
-                satellites.push({
-                    id: `MEO-${i}`,
-                    name: `MEO ${i}`,
-                    lat: Math.random() * 180 - 90,
-                    lng: Math.random() * 360 - 180,
-                    altitude: 2000 + Math.random() * 31000,
-                    type: 'MEO',
-                    velocity: 3.0 + Math.random() * 1.0,
-                    history: []
-                });
-            }
+    let altitudeScale = parseFloat(document.getElementById("altScale").value);
 
-            const geoCount = Math.floor(count * 0.15);
-            for (let i = 0; i < geoCount; i++) {
-                satellites.push({
-                    id: `GEO-${i}`,
-                    name: `GEO ${i}`,
-                    lat: Math.random() * 10 - 5,
-                    lng: Math.random() * 360 - 180,
-                    altitude: 35786,
-                    type: 'GEO',
-                    velocity: 3.07,
-                    history: []
-                });
-            }
+    function setStatus(text) { statusEl.textContent = text; }
+    function getColor(type) {
+      const colors = { LEO: '#23c8f6', MEO: '#f5d06f', GEO: '#ff9f57', HEO: '#ff736a' };
+      return colors[type] || '#ffffff';
+    }
 
-            return satellites;
+    // =========================
+    // GLOBE
+    // =========================
+    const globe = Globe()
+      .globeImageUrl('//unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
+      .backgroundImageUrl('//unpkg.com/three-globe/example/img/night-sky.png')
+      (document.getElementById('globeContainer'));
+
+    globe.camera().position.set(0, 0, CAMERA_Z);
+    globe.atmosphereColor('#4ec4ff').atmosphereAltitude(0.16);
+
+    function resetCamera() {
+      globe.camera().position.set(0, 0, CAMERA_Z);
+    }
+
+    async function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.onload = resolve;
+        s.onerror = () => reject(new Error(`Failed script: ${src}`));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function ensureThree() {
+      if (window.THREE) return window.THREE;
+
+      const fallbacks = [
+        "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/three.js/r160/three.min.js"
+      ];
+
+      for (const src of fallbacks) {
+        try {
+          await loadScript(src);
+          if (window.THREE) return window.THREE;
+        } catch (_) {
+          // try next fallback
         }
+      }
 
-        let satellites = [];
-        let liveCatalog = [];
-        let dataMode = 'live';
-        let speedMultiplier = 1;
-        let isPlaying = true;
-        let lastUpdateTime = Date.now();
-        let simulationClockMs = Date.now();
-        const visibleEffects = {
-            orbits: true,
-            trails: true,
-            points: true
+      throw new Error("THREE failed to load from all CDNs");
+    }
+
+    function ensureThreeCompat() {
+      const T = window.THREE;
+      if (!T || !T.Object3D || !T.Object3D.prototype) return;
+      if (typeof T.Object3D.prototype.removeFromParent !== "function") {
+        T.Object3D.prototype.removeFromParent = function() {
+          if (this.parent) this.parent.remove(this);
+          return this;
         };
-        const visibleTypes = {
-            leo: true,
-            meo: true,
-            geo: true
-        };
+      }
+    }
 
-        const globe = Globe()
-            .globeImageUrl('//unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
-            .backgroundImageUrl('//unpkg.com/three-globe/example/img/night-sky.png')
-            (document.getElementById('globeContainer'));
+    // =========================
+    // SPRITE FACTORY (CACHE)
+    // =========================
+    const spriteTemplateCache = new Map();
 
-        globe.camera().position.set(0, 0, 300);
-        globe.atmosphereColor('#4ec4ff').atmosphereAltitude(0.16);
-        console.log('Globe initialized');
+    function makeSpriteTemplate(colorCss) {
+      const T = window.THREE;
+      if (!T) throw new Error("THREE is not available");
 
-        function getColor(type) {
-            const colors = {
-                LEO: '#23c8f6',
-                MEO: '#f5d06f',
-                GEO: '#ff9f57'
-            };
-            return colors[type] || '#ffffff';
+      const size = 64;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const r = size * 0.30;
+
+      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      grad.addColorStop(0, 'rgba(255,255,255,0.55)');
+      grad.addColorStop(0.20, colorCss);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      const tex = new T.CanvasTexture(canvas);
+      tex.minFilter = T.LinearFilter;
+      tex.magFilter = T.LinearFilter;
+
+      const mat = new T.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false,
+        depthTest: true,
+        blending: T.NormalBlending
+      });
+
+      const spr = new T.Sprite(mat);
+      spr.scale.set(1.8, 1.8, 1.8);
+      return spr;
+    }
+
+    function createSprite(type) {
+      if (!spriteTemplateCache.has(type)) {
+        spriteTemplateCache.set(type, makeSpriteTemplate(getColor(type)));
+      }
+      return spriteTemplateCache.get(type).clone();
+    }
+
+    // =========================
+    // LOADING
+    // =========================
+    async function loadMeta() {
+      setStatus("Loading meta.json…");
+      const resp = await fetch(`${DATA_DIR}/meta.json`, { cache: "no-store" });
+      if (!resp.ok) throw new Error(`Failed to load meta.json: ${resp.status}`);
+      return await resp.json();
+    }
+
+    async function loadChunkBin(file) {
+      const resp = await fetch(`${DATA_DIR}/${file}`, { cache: "no-store" });
+      if (!resp.ok) throw new Error(`Failed to load ${file}: ${resp.status}`);
+      const buf = await resp.arrayBuffer();
+      return new Float32Array(buf);
+    }
+
+    async function loadAllTracks() {
+      meta = await loadMeta();
+
+      const satCount = meta.sat_count;
+      const steps = meta.steps;
+
+      tracks = new Float32Array(satCount * steps * 3);
+
+      // Build satObjects stable array
+      satObjects = new Array(satCount);
+      let idx = 0;
+      for (const chunk of meta.chunks) {
+        for (const sat of chunk.satellites) {
+          satObjects[idx++] = {
+            id: sat.id,
+            name: sat.name,
+            type: sat.type,
+            lat: 0,
+            lng: 0,
+            alt: 0,
+            __obj: null // sprite stored here
+          };
+        }
+      }
+
+      satCountEl.textContent = String(satCount);
+
+      // Render a stable sampled subset to avoid over-covering the globe.
+      const stride = Math.max(1, Math.ceil(satCount / MAX_VISIBLE_SATS));
+      renderIndices = [];
+      for (let i = 0; i < satCount; i += stride) renderIndices.push(i);
+
+      // Load bin chunks
+      let writeSatIndex = 0;
+      for (let i = 0; i < meta.chunks.length; i++) {
+        const ch = meta.chunks[i];
+        setStatus(`Loading ${ch.file} (${i + 1}/${meta.chunks.length})…`);
+
+        const chunkData = await loadChunkBin(ch.file);
+        const chunkFloats = ch.count * steps * 3;
+        const destOffset = writeSatIndex * steps * 3;
+
+        tracks.set(chunkData.subarray(0, chunkFloats), destOffset);
+        writeSatIndex += ch.count;
+      }
+
+      setStatus(`Loaded ${satCount} satellites ✅`);
+
+      // Initialize sprites ONCE and add directly to scene.
+      // This avoids globe object-wrapper transforms and keeps position updates explicit.
+      const scene = globe.scene();
+      satSprites = new Array(renderIndices.length);
+      for (let i = 0; i < renderIndices.length; i++) {
+        const satIdx = renderIndices[i];
+        const d = satObjects[satIdx];
+        const spr = createSprite(d.type);
+        d.__obj = spr;
+        satSprites[i] = spr;
+        scene.add(spr);
+      }
+
+      setStatus(`Loaded ${satCount} satellites ✅ Showing ${renderIndices.length}`);
+
+      applyFrame(0);
+      updateTimeLabel();
+    }
+
+    // =========================
+    // POSITION UPDATE (no pillars)
+    // We move sprites directly (fast + stable).
+    // =========================
+    function applyFrame(stepIndex) {
+      const steps = meta.steps;
+      const s = Math.max(0, Math.min(steps - 1, stepIndex));
+
+      for (let i = 0; i < renderIndices.length; i++) {
+        const sat = renderIndices[i];
+        const base = (sat * steps + s) * 3;
+        const lat = tracks[base + 0];
+        const lng = tracks[base + 1];
+        const altTrue = tracks[base + 2];
+
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(altTrue)) {
+          if (satObjects[sat]?.__obj) satObjects[sat].__obj.visible = false;
+          continue;
         }
 
-        function createSatelliteMesh(type, phase = 0) {
-            const group = new THREE.Group();
-            const baseColor = getColor(type);
+        const altVis = Math.min(1.6, altTrue * altitudeScale);
 
-            const body = new THREE.Mesh(
-                new THREE.SphereGeometry(0.62, 8, 8),
-                new THREE.MeshStandardMaterial({
-                    color: baseColor,
-                    emissive: baseColor,
-                    emissiveIntensity: 0.25,
-                    roughness: 0.45,
-                    metalness: 0.7
-                })
-            );
+        // Keep data for hover
+        const obj = satObjects[sat];
+        obj.lat = lat;
+        obj.lng = lng;
+        obj.alt = altVis;
 
-            const panelMaterial = new THREE.MeshStandardMaterial({
-                color: '#7fb8ff',
-                emissive: '#1a4f91',
-                emissiveIntensity: 0.22,
-                roughness: 0.55,
-                metalness: 0.4
-            });
-
-            const panel1 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.05, 0.42), panelMaterial);
-            const panel2 = panel1.clone();
-            panel1.position.x = 1.02;
-            panel2.position.x = -1.02;
-
-            const antenna = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.03, 0.03, 0.85, 6),
-                new THREE.MeshStandardMaterial({
-                    color: '#e6f2ff',
-                    metalness: 0.9,
-                    roughness: 0.2
-                })
-            );
-            antenna.rotation.z = Math.PI * 0.5;
-            antenna.position.y = 0.34;
-
-            group.add(body, panel1, panel2, antenna);
-            group.userData.phase = phase;
-            group.userData.spin = 0.015 + Math.random() * 0.02;
-            return group;
+        // Move sprite directly
+        if (obj.__obj) {
+          // Use globe's internal radius scaling so sprites render at correct world size.
+          const p = globe.getCoords(lat, lng, altVis);
+          obj.__obj.visible = true;
+          obj.__obj.position.set(p.x, p.y, p.z);
         }
+      }
+    }
 
-        function getPointAltitude(altitudeKm) {
-            const normalized = altitudeKm / 50000;
-            return Math.max(0.005, Math.min(0.72, normalized));
-        }
+    function updateTimeLabel() {
+      const t0 = new Date(meta.generated_utc);
+      const t = new Date(t0.getTime() + frame * meta.dt_seconds * 1000);
+      timeLabelEl.textContent = t.toISOString();
+      speedLabelEl.textContent = `${speed}x`;
+    }
 
-        function classifyOrbitByAltitude(altKm) {
-            if (altKm <= LEO_MAX_KM) {
-                return 'LEO';
-            }
-            if (altKm < MEO_MAX_KM) {
-                return 'MEO';
-            }
-            if (Math.abs(altKm - GEO_CENTER_KM) <= GEO_TOLERANCE_KM) {
-                return 'GEO';
-            }
-            return 'MEO';
-        }
+    // =========================
+    // ANIMATION LOOP
+    // =========================
+    function tick(now) {
+      const dt = now - lastTick;
+      const interval = 1000 / BASE_FPS;
 
-        function setDataStatus(text) {
-            const el = document.getElementById('dataStatus');
-            el.textContent = text;
-        }
+      if (isPlaying && dt >= interval) {
+        frame += Math.max(1, speed);
+        if (frame >= meta.steps) frame = 0;
 
-        function setModeButtonText() {
-            document.getElementById('modeToggle').textContent = dataMode === 'live'
-                ? 'Mode: Live TLE'
-                : 'Mode: Simulated';
-        }
+        applyFrame(frame);
+        updateTimeLabel();
+        lastTick = now;
+      }
 
-        function parseTleCatalog(tleText, maxCount = LIVE_MAX_SATS) {
-            const lines = tleText
-                .split('\n')
-                .map(line => line.trim())
-                .filter(Boolean);
+      requestAnimationFrame(tick);
+    }
 
-            const catalog = [];
-            for (let i = 0; i < lines.length - 2 && catalog.length < maxCount; i++) {
-                const name = lines[i];
-                const line1 = lines[i + 1];
-                const line2 = lines[i + 2];
-                if (!line1.startsWith('1 ') || !line2.startsWith('2 ')) {
-                    continue;
-                }
+    // =========================
+    // UI
+    // =========================
+    document.getElementById("playPause").addEventListener("click", () => {
+      isPlaying = !isPlaying;
+      document.getElementById("playPause").textContent = isPlaying ? "Pause" : "Play";
+    });
 
-                try {
-                    const satrec = satellite.twoline2satrec(line1, line2);
-                    catalog.push({
-                        id: `LIVE-${catalog.length}`,
-                        name: name || `SAT-${catalog.length}`,
-                        satrec
-                    });
-                } catch (err) {
-                    continue;
-                }
+    document.getElementById("resetView").addEventListener("click", resetCamera);
 
-                i += 2;
-            }
+    document.getElementById("speedUp").addEventListener("click", () => {
+      speed = Math.min(64, speed * 2);
+      speedLabelEl.textContent = `${speed}x`;
+    });
 
-            return catalog;
-        }
+    document.getElementById("speedDown").addEventListener("click", () => {
+      speed = Math.max(1, Math.floor(speed / 2));
+      speedLabelEl.textContent = `${speed}x`;
+    });
 
-        async function loadLiveCatalog() {
-            setDataStatus('Fetching live TLE feed...');
-            const resp = await fetch(TLE_URL, { cache: 'no-store' });
-            if (!resp.ok) {
-                throw new Error(`TLE fetch failed: ${resp.status}`);
-            }
-            const tleText = await resp.text();
-            const parsed = parseTleCatalog(tleText);
-            if (parsed.length === 0) {
-                throw new Error('No valid TLE entries parsed.');
-            }
-            liveCatalog = parsed;
-            setDataStatus(`Live feed loaded (${liveCatalog.length} satellites).`);
-        }
+    document.getElementById("altScale").addEventListener("input", (e) => {
+      altitudeScale = parseFloat(e.target.value);
+      applyFrame(frame);
+    });
 
-        function buildLiveSnapshot(dateUtc) {
-            const previousById = new Map(satellites.map(s => [s.id, s]));
-            const snapshot = [];
-            const gmst = satellite.gstime(dateUtc);
-
-            for (const item of liveCatalog) {
-                const pv = satellite.propagate(item.satrec, dateUtc);
-                if (!pv || !pv.position || !pv.velocity) {
-                    continue;
-                }
-
-                const geodetic = satellite.eciToGeodetic(pv.position, gmst);
-                const lat = satellite.degreesLat(geodetic.latitude);
-                const lng = satellite.degreesLong(geodetic.longitude);
-                const altitude = geodetic.height;
-                if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(altitude)) {
-                    continue;
-                }
-
-                const velocity = Math.sqrt(
-                    pv.velocity.x * pv.velocity.x +
-                    pv.velocity.y * pv.velocity.y +
-                    pv.velocity.z * pv.velocity.z
-                );
-                const type = classifyOrbitByAltitude(altitude);
-                const previous = previousById.get(item.id);
-                const prevHistory = previous?.history || [];
-                const history = [
-                    ...prevHistory.slice(-(HISTORY_SIZE - 1)),
-                    { lat, lng }
-                ];
-
-                snapshot.push({
-                    id: item.id,
-                    name: item.name,
-                    lat,
-                    lng,
-                    altitude,
-                    type,
-                    velocity,
-                    history,
-                    __mesh: previous?.__mesh || null,
-                    __phase: previous?.__phase ?? Math.random() * Math.PI * 2
-                });
-            }
-
-            return snapshot;
-        }
-
-        function createOrbitBand(type, altitude, inclinationDeg, points = 180) {
-            const inc = inclinationDeg * Math.PI / 180;
-            const path = [];
-            for (let i = 0; i <= points; i++) {
-                const theta = (i / points) * Math.PI * 2;
-                const lat = Math.asin(Math.sin(inc) * Math.sin(theta)) * 180 / Math.PI;
-                const lng = Math.atan2(Math.cos(inc) * Math.sin(theta), Math.cos(theta)) * 180 / Math.PI;
-                path.push({
-                    lat,
-                    lng,
-                    alt: altitude
-                });
-            }
-            return {
-                points: path,
-                color: getColor(type),
-                dashLength: 0.65,
-                dashGap: 0.1,
-                animateTime: 2200,
-                stroke: 0.48
-            };
-        }
-
-        function buildOrbitBands() {
-            return [
-                createOrbitBand('LEO', 0.05, 53),
-                createOrbitBand('MEO', 0.19, 56),
-                createOrbitBand('GEO', 0.56, 0)
-            ];
-        }
-
-        function simulateMovement(data) {
-            return data.map(sat => {
-                const movement = (sat.velocity / (sat.altitude + 6371)) * 0.3;
-                const newLat = sat.type === 'LEO'
-                    ? sat.lat + (Math.random() - 0.5) * 2
-                    : sat.lat + (Math.random() - 0.5) * 0.5;
-                const newLng = ((sat.lng + movement + 540) % 360) - 180;
-
-                return {
-                    ...sat,
-                    lat: Math.max(-85, Math.min(85, newLat)),
-                    lng: newLng,
-                    history: [...sat.history.slice(-20), { lat: sat.lat, lng: sat.lng }]
-                };
-            });
-        }
-
-        function updateVisualization() {
-            const filtered = satellites.filter(s => visibleTypes[s.type.toLowerCase()]);
-            globe.pointsData([]);
-
-            if (visibleEffects.points) {
-                globe.objectsData(filtered)
-                    .objectLat('lat')
-                    .objectLng('lng')
-                    .objectAltitude(d => getPointAltitude(d.altitude))
-                    .objectFacesSurface(false)
-                    .objectThreeObject(d => {
-                        if (!d.__mesh) {
-                            d.__mesh = createSatelliteMesh(d.type, d.__phase ?? 0);
-                        }
-                        return d.__mesh;
-                    })
-                    .objectLabel(d => `<b>${d.name}</b><br/>Altitude: ${Math.round(d.altitude)} km`);
-            } else {
-                globe.objectsData([]);
-            }
-
-            const pathLayers = [];
-            globe.arcsData([]);
-
-            if (visibleEffects.orbits) {
-                pathLayers.push(...buildOrbitBands());
-            }
-
-            if (visibleEffects.trails && filtered.length > 0) {
-                filtered.forEach(sat => {
-                    if (sat.history.length > 1) {
-                        for (let i = 0; i < sat.history.length - 1; i++) {
-                            pathLayers.push({
-                                points: [
-                                    {
-                                        lat: sat.history[i].lat,
-                                        lng: sat.history[i].lng,
-                                        alt: getPointAltitude(sat.altitude)
-                                    },
-                                    {
-                                        lat: sat.history[i + 1].lat,
-                                        lng: sat.history[i + 1].lng,
-                                        alt: getPointAltitude(sat.altitude)
-                                    }
-                                ],
-                                color: getColor(sat.type),
-                                dashLength: 0.18,
-                                dashGap: 0.2,
-                                animateTime: 900,
-                                stroke: 0.34
-                            });
-                        }
-                    }
-                });
-            }
-
-            globe.pathsData(pathLayers)
-                .pathPoints('points')
-                .pathPointAlt(p => p.alt || 0)
-                .pathColor(d => d.color)
-                .pathDashLength(d => d.dashLength)
-                .pathDashGap(d => d.dashGap)
-                .pathDashAnimateTime(d => d.animateTime)
-                .pathStroke(d => d.stroke);
-
-            const stats = {
-                leo: filtered.filter(s => s.type === 'LEO').length,
-                meo: filtered.filter(s => s.type === 'MEO').length,
-                geo: filtered.filter(s => s.type === 'GEO').length
-            };
-
-            document.getElementById('totalSats').textContent = filtered.length;
-            document.getElementById('leoCount').textContent = stats.leo;
-            document.getElementById('meoCount').textContent = stats.meo;
-            document.getElementById('geoCount').textContent = stats.geo;
-        }
-
-        function animate() {
-            const now = Date.now();
-            const delta = now - lastUpdateTime;
-
-            for (const sat of satellites) {
-                if (!sat.__mesh) {
-                    continue;
-                }
-                const t = now * 0.001;
-                const phase = sat.__phase || 0;
-                const pulse = 1 + 0.08 * Math.sin((t * 2.2) + phase);
-                sat.__mesh.scale.setScalar(pulse);
-                sat.__mesh.rotation.y += sat.__mesh.userData.spin;
-            }
-
-            if (isPlaying && delta > (500 / speedMultiplier)) {
-                if (dataMode === 'live' && liveCatalog.length > 0) {
-                    simulationClockMs += delta * speedMultiplier;
-                    satellites = buildLiveSnapshot(new Date(simulationClockMs));
-                } else {
-                    satellites = simulateMovement(satellites);
-                }
-                updateVisualization();
-                lastUpdateTime = now;
-            }
-
-            requestAnimationFrame(animate);
-        }
-
-        function animatePanelsIn() {
-            document.querySelectorAll('.hud').forEach((panel, idx) => {
-                setTimeout(() => panel.classList.add('show'), 80 + idx * 90);
-            });
-            setTimeout(() => document.getElementById('creditTag').classList.add('show'), 250);
-        }
-
-        function easeInOut(t) {
-            return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-        }
-
-        function tweenCameraTo(target, durationMs = 750) {
-            const camera = globe.camera();
-            const start = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
-            const startTime = performance.now();
-
-            function tick(now) {
-                const progress = Math.min(1, (now - startTime) / durationMs);
-                const eased = easeInOut(progress);
-                camera.position.set(
-                    start.x + (target.x - start.x) * eased,
-                    start.y + (target.y - start.y) * eased,
-                    start.z + (target.z - start.z) * eased
-                );
-
-                if (progress < 1) {
-                    requestAnimationFrame(tick);
-                }
-            }
-
-            requestAnimationFrame(tick);
-        }
-
-        async function loadCurrentModeData(isInitial = false) {
-            if (dataMode === 'live') {
-                try {
-                    document.getElementById('loadingMsg').textContent = isInitial
-                        ? 'Fetching TLE data from CelesTrak...'
-                        : 'Refreshing live TLE source...';
-                    await loadLiveCatalog();
-                    simulationClockMs = Date.now();
-                    satellites = buildLiveSnapshot(new Date(simulationClockMs));
-                    if (satellites.length === 0) {
-                        throw new Error('No satellites could be propagated from feed.');
-                    }
-                } catch (err) {
-                    console.warn(err);
-                    dataMode = 'sim';
-                    setModeButtonText();
-                    setDataStatus('Live feed unavailable. Fallback: simulated data.');
-                    satellites = generateSatelliteData(200);
-                }
-            } else {
-                setDataStatus('Simulated data mode active.');
-                satellites = generateSatelliteData(200);
-            }
-            updateVisualization();
-        }
-
-        async function init() {
-            setModeButtonText();
-            document.getElementById('loadingMsg').textContent = 'Initializing data source...';
-            await loadCurrentModeData(true);
-            setTimeout(() => {
-                document.getElementById('loading').style.display = 'none';
-                animatePanelsIn();
-                animate();
-            }, 200);
-        }
-
-        document.getElementById('playPause').addEventListener('click', () => {
-            isPlaying = !isPlaying;
-            document.getElementById('playPause').textContent = isPlaying ? 'Pause Feed' : 'Resume Feed';
-        });
-
-        document.getElementById('resetView').addEventListener('click', () => {
-            tweenCameraTo({ x: 0, y: 0, z: 300 });
-        });
-
-        document.getElementById('speedUp').addEventListener('click', () => {
-            speedMultiplier *= 2;
-            if (speedMultiplier > 64) {
-                speedMultiplier = 64;
-            }
-            document.getElementById('speedDisplay').textContent = `${speedMultiplier}x`;
-        });
-
-        document.getElementById('slowDown').addEventListener('click', () => {
-            speedMultiplier /= 2;
-            if (speedMultiplier < 0.25) {
-                speedMultiplier = 0.25;
-            }
-            document.getElementById('speedDisplay').textContent = `${speedMultiplier}x`;
-        });
-
-        document.getElementById('regenerate').addEventListener('click', () => {
-            if (dataMode === 'live') {
-                simulationClockMs = Date.now();
-                satellites = buildLiveSnapshot(new Date(simulationClockMs));
-                setDataStatus('Live snapshot regenerated at current UTC.');
-                updateVisualization();
-                return;
-            }
-            satellites = generateSatelliteData(200);
-            setDataStatus('Simulated dataset regenerated.');
-            updateVisualization();
-        });
-
-        document.getElementById('modeToggle').addEventListener('click', async () => {
-            dataMode = dataMode === 'live' ? 'sim' : 'live';
-            setModeButtonText();
-            document.getElementById('loading').style.display = 'block';
-            document.getElementById('loadingMsg').textContent = 'Switching data mode...';
-            await loadCurrentModeData(false);
-            document.getElementById('loading').style.display = 'none';
-        });
-
-        document.getElementById('reloadData').addEventListener('click', async () => {
-            if (dataMode !== 'live') {
-                setDataStatus('Reload is only available in Live TLE mode.');
-                return;
-            }
-            document.getElementById('loading').style.display = 'block';
-            document.getElementById('loadingMsg').textContent = 'Reloading TLE feed...';
-            await loadCurrentModeData(false);
-            document.getElementById('loading').style.display = 'none';
-        });
-
-        document.querySelectorAll('[data-effect]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const effect = btn.dataset.effect;
-                visibleEffects[effect] = !visibleEffects[effect];
-                btn.classList.toggle('active');
-                updateVisualization();
-            });
-        });
-
-        document.querySelectorAll('[data-filter]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const filter = btn.dataset.filter;
-                visibleTypes[filter] = !visibleTypes[filter];
-                btn.classList.toggle('active');
-                updateVisualization();
-            });
-        });
-
-        init();
-    </script>
+    // =========================
+    // START
+    // =========================
+    (async () => {
+      try {
+        await ensureThree();
+        ensureThreeCompat();
+        await loadAllTracks();
+        requestAnimationFrame(tick);
+      } catch (err) {
+        console.error(err);
+        setStatus("Error: " + err.message);
+      }
+    })();
+  </script>
 </body>
 </html>
